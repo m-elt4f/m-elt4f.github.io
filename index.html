@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>iOS Compass</title>
+  <title>iOS Compass + Weather</title>
   <style>
     * {
       box-sizing: border-box;
@@ -105,290 +105,49 @@
     .readout {
       margin-top: 28px;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Row holding compass degree + minimal weather */
+    .readout-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
     }
 
     .degree-text {
-      font-size: 68px;
+      font-size: 64px;
       font-weight: 300;
       letter-spacing: -1px;
       line-height: 1;
       font-variant-numeric: tabular-nums;
     }
 
-    .location {
-      margin-top: 14px;
-      font-size: 18px;
-      font-weight: 500;
-      color: #ffffff;
-      cursor: pointer;
+    .divider {
+      width: 1px;
+      height: 44px;
+      background-color: rgba(255, 255, 255, 0.28);
     }
 
-    .controls {
-      margin-top: 28px;
+    .weather-box {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      width: 260px;
-    }
-
-    button#enableBtn {
-      background: #1c1c1e;
-      color: #ffffff;
-      border: 1px solid #3a3a3c;
-      padding: 10px 18px;
-      border-radius: 20px;
-      font-size: 14px;
-      font-weight: 500;
+      align-items: flex-start;
+      justify-content: center;
+      line-height: 1.1;
       cursor: pointer;
     }
 
-    button#enableBtn:active {
-      background: #2c2c2e;
+    .weather-temp {
+      font-size: 38px;
+      font-weight: 300;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
     }
 
-    input[type="range"] {
-      width: 100%;
-      accent-color: #ffffff;
-      opacity: 0.6;
-    }
-
-    .hint {
-      font-size: 12px;
+    .weather-unit {
+      font-size: 13px;
       color: #8e8e93;
-    }
-  </style>
-</head>
-<body>
-
-  <div class="compass-wrapper" id="compassArea">
-    <div class="lubber-line"></div>
-    <div class="center-circle"></div>
-    <div class="center-crosshair"></div>
-
-    <svg id="dial" viewBox="0 0 340 340">
-      <g id="ticksGroup"></g>
-      <g id="numbersGroup"></g>
-      <g id="cardinalsGroup"></g>
-      <!-- Red North Triangle -->
-      <polygon points="170,40 163,54 177,54" fill="#ff3b30" />
-    </svg>
-  </div>
-
-  <div class="readout">
-    <div class="degree-text" id="degreeDisplay">0° N</div>
-    <div class="location" id="locationDisplay">West Sacramento, CA</div>
-  </div>
-
-  <div class="controls">
-    <button id="enableBtn">Enable Live Compass (iOS)</button>
-    <input type="range" id="manualSlider" min="0" max="359" value="0" />
-    <div class="hint">Drag dial or use slider to rotate</div>
-  </div>
-
-  <script>
-    const cx = 170;
-    const cy = 170;
-    const tickOuterR = 116;
-    const numbersR = 140;
-    const cardinalsR = 88;
-
-    const ticksGroup = document.getElementById("ticksGroup");
-    const numbersGroup = document.getElementById("numbersGroup");
-    const cardinalsGroup = document.getElementById("cardinalsGroup");
-    const dial = document.getElementById("dial");
-    const degreeDisplay = document.getElementById("degreeDisplay");
-    const manualSlider = document.getElementById("manualSlider");
-    const enableBtn = document.getElementById("enableBtn");
-    const locationDisplay = document.getElementById("locationDisplay");
-    const compassArea = document.getElementById("compassArea");
-
-    const svgNS = "http://www.w3.org/2000/svg";
-
-    // Build dial ticks (180 ticks, every 2 degrees)
-    for (let deg = 0; deg < 360; deg += 2) {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const isCardinal = deg % 90 === 0;
-      const isMajor = deg % 30 === 0;
-      const len = isCardinal ? 16 : isMajor ? 14 : 11;
-      const strokeW = isCardinal ? 2.5 : isMajor ? 1.8 : 1;
-
-      const x1 = cx + (tickOuterR - len) * Math.cos(rad);
-      const y1 = cy + (tickOuterR - len) * Math.sin(rad);
-      const x2 = cx + tickOuterR * Math.cos(rad);
-      const y2 = cy + tickOuterR * Math.sin(rad);
-
-      const line = document.createElementNS(svgNS, "line");
-      line.setAttribute("x1", x1);
-      line.setAttribute("y1", y1);
-      line.setAttribute("x2", x2);
-      line.setAttribute("y2", y2);
-      line.setAttribute("stroke", "#ffffff");
-      line.setAttribute("stroke-width", strokeW);
-      line.setAttribute("opacity", isMajor ? "1" : "0.85");
-      ticksGroup.appendChild(line);
-    }
-
-    // Build degree numbers every 30° (except 0°)
-    for (let deg = 30; deg < 360; deg += 30) {
-      const rad = ((deg - 90) * Math.PI) / 180;
-      const x = cx + numbersR * Math.cos(rad);
-      const y = cy + numbersR * Math.sin(rad);
-
-      const text = document.createElementNS(svgNS, "text");
-      text.setAttribute("x", x);
-      text.setAttribute("y", y);
-      text.setAttribute("fill", "#ffffff");
-      text.setAttribute("font-size", "16");
-      text.setAttribute("font-weight", "400");
-      text.setAttribute("text-anchor", "middle");
-      text.setAttribute("dominant-baseline", "central");
-      text.setAttribute("class", "upright");
-      text.setAttribute("data-x", x);
-      text.setAttribute("data-y", y);
-      text.textContent = deg;
-      numbersGroup.appendChild(text);
-    }
-
-    // Build cardinal labels N, E, S, W
-    const cardinals = [
-      { label: "N", deg: 0 },
-      { label: "E", deg: 90 },
-      { label: "S", deg: 180 },
-      { label: "W", deg: 270 }
-    ];
-
-    cardinals.forEach(c => {
-      const rad = ((c.deg - 90) * Math.PI) / 180;
-      const x = cx + cardinalsR * Math.cos(rad);
-      const y = cy + cardinalsR * Math.sin(rad);
-
-      const text = document.createElementNS(svgNS, "text");
-      text.setAttribute("x", x);
-      text.setAttribute("y", y);
-      text.setAttribute("fill", "#ffffff");
-      text.setAttribute("font-size", "26");
-      text.setAttribute("font-weight", "400");
-      text.setAttribute("text-anchor", "middle");
-      text.setAttribute("dominant-baseline", "central");
-      text.setAttribute("class", "upright");
-      text.setAttribute("data-x", x);
-      text.setAttribute("data-y", y);
-      text.textContent = c.label;
-      cardinalsGroup.appendChild(text);
-    });
-
-    const uprightLabels = document.querySelectorAll(".upright");
-
-    function getDirection(deg) {
-      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-      return dirs[Math.round(deg / 45) % 8];
-    }
-
-    let currentHeading = 0;
-
-    function updateCompass(heading) {
-      currentHeading = ((heading % 360) + 360) % 360;
-      const rounded = Math.round(currentHeading) % 360;
-
-      dial.style.transform = `rotate(${-currentHeading}deg)`;
-
-      // Keep all text upright
-      uprightLabels.forEach(el => {
-        const x = el.getAttribute("data-x");
-        const y = el.getAttribute("data-y");
-        el.setAttribute("transform", `rotate(${currentHeading}, ${x}, ${y})`);
-      });
-
-      degreeDisplay.textContent = `${rounded}° ${getDirection(rounded)}`;
-      manualSlider.value = rounded;
-    }
-
-    // Slider control
-    manualSlider.addEventListener("input", e => {
-      updateCompass(Number(e.target.value));
-    });
-
-    // Drag/swipe to rotate dial
-    let isDragging = false;
-    let startX = 0;
-    let startHeading = 0;
-
-    function startDrag(clientX) {
-      isDragging = true;
-      startX = clientX;
-      startHeading = currentHeading;
-    }
-
-    function moveDrag(clientX) {
-      if (!isDragging) return;
-      const deltaX = clientX - startX;
-      updateCompass(startHeading - deltaX * 0.6);
-    }
-
-    function endDrag() {
-      isDragging = false;
-    }
-
-    compassArea.addEventListener("mousedown", e => startDrag(e.clientX));
-    window.addEventListener("mousemove", e => moveDrag(e.clientX));
-    window.addEventListener("mouseup", endDrag);
-
-    compassArea.addEventListener("touchstart", e => startDrag(e.touches[0].clientX), { passive: true });
-    window.addEventListener("touchmove", e => moveDrag(e.touches[0].clientX), { passive: true });
-    window.addEventListener("touchend", endDrag);
-
-    // Real device orientation (iOS & Android)
-    function handleOrientation(e) {
-      let heading = null;
-      if (typeof e.webkitCompassHeading === "number") {
-        heading = e.webkitCompassHeading;
-      } else if (e.alpha !== null) {
-        heading = 360 - e.alpha;
-      }
-      if (heading !== null && !isDragging) {
-        updateCompass(heading);
-      }
-    }
-
-    enableBtn.addEventListener("click", async () => {
-      if (typeof DeviceOrientationEvent !== "undefined" &&
-          typeof DeviceOrientationEvent.requestPermission === "function") {
-        try {
-          const response = await DeviceOrientationEvent.requestPermission();
-          if (response === "granted") {
-            window.addEventListener("deviceorientation", handleOrientation, true);
-            enableBtn.textContent = "Live Compass Active";
-          }
-        } catch (err) {
-          alert("Permission denied or unsupported.");
-        }
-      } else if ("DeviceOrientationEvent" in window) {
-        window.addEventListener("deviceorientationabsolute", handleOrientation, true);
-        window.addEventListener("deviceorientation", handleOrientation, true);
-        enableBtn.textContent = "Live Compass Active";
-      } else {
-        alert("Device orientation not supported on this device.");
-      }
-    });
-
-    // Click location to fetch GPS coordinates
-    locationDisplay.addEventListener("click", () => {
-      if (!navigator.geolocation) return;
-      locationDisplay.textContent = "Locating...";
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          const lat = pos.coords.latitude.toFixed(3);
-          const lon = pos.coords.longitude.toFixed(3);
-          locationDisplay.textContent = `${lat}°, ${lon}°`;
-        },
-        () => {
-          locationDisplay.textContent = "West Sacramento, CA";
-        }
-      );
-    });
-
-    updateCompass(0);
-  </script>
-</body>
-</html>
