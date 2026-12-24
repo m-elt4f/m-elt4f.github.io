@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Export unsigned IPA with Godot 4.8 and Xcode
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
 
     steps:
@@ -67,6 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
           xcodebuild -version
           xcode-select -p
           xcrun --sdk iphoneos --show-sdk-version
