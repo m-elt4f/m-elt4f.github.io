@@ -1,0 +1,84 @@
+name: Build unsigned iOS IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Export unsigned IPA with Godot 4.8 and Xcode
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Cache Godot 4.8 export templates
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/Godot/export_templates/4.8.stable
+          key: godot-export-templates-4.8-stable-v1
+
+      - name: Install Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot_dir="$RUNNER_TEMP/godot-4.8"
+          mkdir -p "$godot_dir"
+          curl --fail --location --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip" \
+            --output "$godot_dir/godot.zip"
+          unzip -q "$godot_dir/godot.zip" -d "$godot_dir"
+          godot_app="$(find "$godot_dir" -type d -name 'Godot.app' -print -quit)"
+          test -n "$godot_app"
+          echo "GODOT_BIN=$godot_app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          "$godot_app/Contents/MacOS/Godot" --version
+
+      - name: Install Godot 4.8 iOS export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          template_dir="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          if [[ ! -f "$template_dir/ios.zip" ]]; then
+            archive="$RUNNER_TEMP/Godot_v4.8-stable_export_templates.tpz"
+            extracted="$RUNNER_TEMP/godot-4.8-templates"
+            mkdir -p "$template_dir" "$extracted"
+            curl --fail --location --retry 3 \
+              "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" \
+              --output "$archive"
+            unzip -q "$archive" -d "$extracted"
+            test -f "$extracted/templates/ios.zip"
+            rsync -a "$extracted/templates/" "$template_dir/"
+          fi
+          test -f "$template_dir/ios.zip"
+
+      - name: Check Xcode toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Export and package unsigned IPA
+        shell: bash
+        run: bash .github/scripts/build-unsigned-ios-ipa.sh
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: FrostboundTrailkeeper-unsigned-ipa
+          path: ${{ runner.temp }}/FrostboundTrailkeeper-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
