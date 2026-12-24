@@ -29,6 +29,26 @@ rsync -a \
   --exclude='/builds/' \
   "$project_source/" "$project_dir/"
 
+# Godot requires mobile texture imports for iOS. Apply the setting only to
+# the disposable CI copy, before the editor imports any resources.
+python3 - "$project_dir/project.godot" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+config = path.read_text(encoding="utf-8")
+setting = "textures/vram_compression/import_etc2_astc"
+pattern = rf"^{re.escape(setting)}\s*=.*$"
+if re.search(pattern, config, re.MULTILINE):
+    config = re.sub(pattern, f"{setting}=true", config, count=1, flags=re.MULTILINE)
+else:
+    if "[rendering]\n" not in config:
+        raise SystemExit("Missing [rendering] section in project.godot")
+    config = config.replace("[rendering]\n", f"[rendering]\n{setting}=true\n", 1)
+path.write_text(config, encoding="utf-8")
+PY
+
 preset_file="$project_dir/export_presets.cfg"
 if [[ ! -f "$preset_file" ]]; then
   : > "$preset_file"
@@ -69,6 +89,7 @@ application/export_project_only=true
 architectures/arm64=true
 PRESET
 
+"$godot_bin" --headless --editor --path "$project_dir" --import
 "$godot_bin" --headless --path "$project_dir" --export-release "iOS CI Unsigned" "$export_path"
 
 xcode_project="$(find "$export_dir" -type d -name '*.xcodeproj' -print -quit)"
