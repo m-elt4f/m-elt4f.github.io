@@ -29,6 +29,10 @@ rsync -a \
   --exclude='/builds/' \
   "$project_source/" "$project_dir/"
 
+# The iOS exporter requires an app icon. Keep the build icon in CI and add
+# it only to the disposable project copy.
+cp "$repo_root/.github/assets/ios-icon.png" "$project_dir/ci-ios-icon.png"
+
 # Godot requires mobile texture imports for iOS. Apply the setting only to
 # the disposable CI copy, before the editor imports any resources.
 python3 - "$project_dir/project.godot" <<'PY'
@@ -46,6 +50,13 @@ else:
     if "[rendering]\n" not in config:
         raise SystemExit("Missing [rendering] section in project.godot")
     config = config.replace("[rendering]\n", f"[rendering]\n{setting}=true\n", 1)
+icon_setting = 'config/icon="res://ci-ios-icon.png"'
+if re.search(r"^config/icon\s*=.*$", config, re.MULTILINE):
+    config = re.sub(r"^config/icon\s*=.*$", icon_setting, config, count=1, flags=re.MULTILINE)
+else:
+    if "[application]\n" not in config:
+        raise SystemExit("Missing [application] section in project.godot")
+    config = config.replace("[application]\n", f"[application]\n{icon_setting}\n", 1)
 path.write_text(config, encoding="utf-8")
 PY
 
@@ -86,6 +97,8 @@ custom_template/release=""
 application/app_store_team_id="0000000000"
 application/bundle_identifier="com.frostbound.trailkeeper"
 application/export_project_only=true
+icons/icon_1024x1024="res://ci-ios-icon.png"
+icons/app_store_1024x1024="res://ci-ios-icon.png"
 architectures/arm64=true
 PRESET
 
